@@ -1,0 +1,9 @@
+.vercel
+.env*
+__pycache__/
+*.py[cod]
+*.log
+.venv/
+venv/
+today_temperature.png
+flask-server.*.log

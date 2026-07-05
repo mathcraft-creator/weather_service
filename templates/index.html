@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>날씨 검색</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+</head>
+<body>
+  <main class="app-shell">
+    <section class="search-panel">
+      <div>
+        <p class="eyebrow">Open-Meteo</p>
+        <h1>날씨 검색</h1>
+      </div>
+
+      <form id="weather-form" class="search-form">
+        <label for="location">위치</label>
+        <div class="search-row">
+          <input id="location" name="location" type="search" value="Seoul" autocomplete="off" required>
+          <button type="submit">검색</button>
+        </div>
+      </form>
+
+      <p id="status" class="status">위치를 입력하고 오늘의 시간별 기온 그래프를 확인하세요.</p>
+    </section>
+
+    <section class="result-panel" aria-live="polite">
+      <div class="result-header">
+        <div>
+          <p class="eyebrow">오늘 기온</p>
+          <h2 id="location-title">검색 결과</h2>
+        </div>
+        <p id="temperature-summary" class="summary">그래프가 여기에 표시됩니다.</p>
+      </div>
+      <div class="chart-frame">
+        <img id="temperature-chart" alt="오늘 시간별 기온 그래프">
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.querySelector("#weather-form");
+    const statusText = document.querySelector("#status");
+    const locationTitle = document.querySelector("#location-title");
+    const summary = document.querySelector("#temperature-summary");
+    const chart = document.querySelector("#temperature-chart");
+
+    function setStatus(message, isError = false) {
+      statusText.textContent = message;
+      statusText.classList.toggle("error", isError);
+    }
+
+    function summarizeTemperatures(rows) {
+      const values = rows.map((row) => row.temperature);
+      const min = Math.min(...values).toFixed(1);
+      const max = Math.max(...values).toFixed(1);
+      return `최저 ${min}C / 최고 ${max}C`;
+    }
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const formData = new FormData(form);
+      const location = formData.get("location").trim();
+
+      if (!location) {
+        setStatus("위치를 입력해주세요.", true);
+        return;
+      }
+
+      setStatus("날씨를 불러오는 중입니다...");
+      chart.removeAttribute("src");
+      summary.textContent = "그래프를 준비하고 있습니다.";
+
+      try {
+        const response = await fetch(`/api/weather?location=${encodeURIComponent(location)}`);
+        const payload = await response.json();
+
+        if (!response.ok) {
+          throw new Error(payload.error || "날씨 정보를 불러오지 못했습니다.");
+        }
+
+        locationTitle.textContent = payload.location;
+        summary.textContent = summarizeTemperatures(payload.temperatures);
+        chart.src = payload.image;
+        setStatus("그래프를 업데이트했습니다.");
+      } catch (error) {
+        locationTitle.textContent = "검색 결과";
+        summary.textContent = "그래프가 여기에 표시됩니다.";
+        setStatus(error.message, true);
+      }
+    });
+  </script>
+</body>
+</html>
